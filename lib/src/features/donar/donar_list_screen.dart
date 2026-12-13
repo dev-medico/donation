@@ -6,11 +6,11 @@ import 'package:donation/src/features/services/donar_record_service.dart';
 import 'package:donation/src/features/services/expense_record_service.dart';
 import 'package:donation/src/features/money_donor/models/money_donor.dart';
 import 'package:donation/src/features/money_donor/providers/money_donor_provider.dart';
-import 'package:donation/src/features/money_donor/money_donor_form.dart';
+import 'package:donation/src/features/money_donor/money_donor_detail_screen.dart';
+import 'package:donation/src/features/donar/money_donor_link_field.dart';
 import 'package:donation/utils/Colors.dart';
 import 'package:donation/utils/utils.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_datagrid/datagrid.dart';
@@ -809,6 +809,7 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
           nameOf: (record) => displayDonorRecordName(record),
           onEdit: (record) => _showEditDonorDialog(record),
           onDelete: (record) => _confirmDeleteDonor(record),
+          linksToDonor: true,
         ),
         const SizedBox(height: 14),
         _buildMobileLedgerSection(
@@ -1005,6 +1006,7 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
     required String Function(dynamic) nameOf,
     required void Function(dynamic) onEdit,
     required void Function(dynamic) onDelete,
+    bool linksToDonor = false,
   }) {
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -1084,6 +1086,7 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
                 name: nameOf(records[index]),
                 onEdit: () => onEdit(records[index]),
                 onDelete: () => onDelete(records[index]),
+                linksToDonor: linksToDonor,
               ),
               if (index < records.length - 1)
                 Divider(
@@ -1105,6 +1108,7 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
     required String name,
     required VoidCallback onEdit,
     required VoidCallback onDelete,
+    bool linksToDonor = false,
   }) {
     String date = '';
     try {
@@ -1112,6 +1116,18 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
           .format(DateTime.parse(record['date'].toString()));
     } catch (_) {}
     final amount = (record['amount'] ?? 0).toString();
+    final donorId = linksToDonor ? linkedMoneyDonorId(record) : null;
+    final nameText = Text(
+      name,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        height: 1.35,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: Color(0xff2b2828),
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
@@ -1121,17 +1137,21 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    height: 1.35,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xff2b2828),
-                  ),
-                ),
+                // An income row's name opens the donor it belongs to.
+                child: donorId == null
+                    ? nameText
+                    : InkWell(
+                        key: ValueKey('ledger-open-donor-${record['id']}'),
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => _openMoneyDonor(donorId),
+                        child: Row(
+                          children: [
+                            Flexible(child: nameText),
+                            Icon(Icons.chevron_right,
+                                size: 17, color: Colors.grey[500]),
+                          ],
+                        ),
+                      ),
               ),
               const SizedBox(width: 10),
               ConstrainedBox(
@@ -1162,11 +1182,25 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
               ),
               const SizedBox(width: 5),
               Expanded(
-                child: Text(
-                  date,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: Colors.grey[600]),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        date,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            TextStyle(fontSize: 11.5, color: Colors.grey[600]),
+                      ),
+                    ),
+                    if (linksToDonor && donorId == null) ...[
+                      const SizedBox(width: 8),
+                      _UnlinkedBadge(
+                        key: ValueKey('ledger-unlinked-${record['id']}'),
+                        onTap: onEdit,
+                      ),
+                    ],
+                  ],
                 ),
               ),
               _buildMobileRowAction(
@@ -1185,6 +1219,15 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _openMoneyDonor(int donorId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MoneyDonorDetailScreen(donorId: donorId),
       ),
     );
   }
@@ -1240,6 +1283,7 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
         nameOf: (r) => displayDonorRecordName(r),
         onEdit: (r) => _showEditDonorDialog(r),
         onDelete: (r) => _confirmDeleteDonor(r),
+        linksToDonor: true,
       );
     }
 
@@ -1272,6 +1316,15 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
                 } else if (columnIndex == 4) {
                   // edit column
                   _showEditDonorDialog(donors[index]);
+                } else if (columnIndex == 2) {
+                  // name column: the donor's page, or the edit dialog to
+                  // link a record that has no donor yet
+                  final donorId = linkedMoneyDonorId(donors[index]);
+                  if (donorId != null) {
+                    _openMoneyDonor(donorId);
+                  } else {
+                    _showEditDonorDialog(donors[index]);
+                  }
                 }
               }
             }
@@ -1365,6 +1418,7 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
     required String Function(dynamic) nameOf,
     required void Function(dynamic) onEdit,
     required void Function(dynamic) onDelete,
+    bool linksToDonor = false,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -1388,28 +1442,41 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
                 .format(DateTime.parse(record['date'].toString()));
           } catch (_) {}
           final amount = (record['amount'] ?? 0).toString();
+          final donorId = linksToDonor ? linkedMoneyDonorId(record) : null;
           return Padding(
             padding: const EdgeInsets.only(left: 10, right: 2),
             child: Row(
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nameOf(record),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13.5, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        dateStr,
-                        style:
-                            TextStyle(fontSize: 11.5, color: Colors.grey[500]),
-                      ),
-                    ],
+                  child: InkWell(
+                    onTap:
+                        donorId == null ? null : () => _openMoneyDonor(donorId),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nameOf(record),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 13.5, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Text(
+                              dateStr,
+                              style: TextStyle(
+                                  fontSize: 11.5, color: Colors.grey[500]),
+                            ),
+                            if (linksToDonor && donorId == null) ...[
+                              const SizedBox(width: 8),
+                              _UnlinkedBadge(onTap: () => onEdit(record)),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -1914,6 +1981,45 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
   }
 }
 
+/// Marks an income record that has no money donor yet; tapping it opens the
+/// record so the donor can be chosen.
+class _UnlinkedBadge extends StatelessWidget {
+  const _UnlinkedBadge({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEF3C7),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFFCD34D)),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.link_off, size: 12, color: Color(0xFF854D0E)),
+            SizedBox(width: 3),
+            Text(
+              'မချိတ်ရသေး',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF854D0E),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AddRecordDialogContent extends StatelessWidget {
   const _AddRecordDialogContent({
     required this.isMobile,
@@ -1953,14 +2059,9 @@ class _AddRecordDialogState extends ConsumerState<_AddRecordDialog> {
   bool _isDonor = true;
   bool _isLoading = false;
 
-  // Selected money donor
-  MoneyDonor? _selectedMoneyDonor;
-  bool _showMoneyDonorForm = false;
-
-  @override
-  void initState() {
-    super.initState();
-  }
+  // Which money donor the income record belongs to. Every income record has
+  // one: picked from the list, or added as a new donor on save.
+  final _donorLink = MoneyDonorLinkController();
 
   @override
   Widget build(BuildContext context) {
@@ -2024,104 +2125,11 @@ class _AddRecordDialogState extends ConsumerState<_AddRecordDialog> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    TypeAheadFormField<MoneyDonor>(
-                      direction:
-                          isMobile ? AxisDirection.up : AxisDirection.down,
-                      autoFlipDirection: isMobile,
-                      autoFlipMinHeight: 180,
-                      suggestionsBoxDecoration: isMobile
-                          ? SuggestionsBoxDecoration(
-                              constraints:
-                                  const BoxConstraints(maxHeight: 240),
-                              borderRadius: BorderRadius.circular(12),
-                            )
-                          : const SuggestionsBoxDecoration(),
-                      textFieldConfiguration: TextFieldConfiguration(
-                        controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'အလှူရှင် အမည်',
-                          hintText: 'ရှာဖွေရန် အမည်ရိုက်ထည့်ပါ',
-                          border: OutlineInputBorder(),
-                          suffixIcon: Icon(Icons.search),
-                        ),
-                      ),
-                      suggestionsCallback: (pattern) async {
-                        if (pattern.isEmpty) return [];
-                        try {
-                          final service = ref.read(moneyDonorServiceProvider);
-                          return await service.searchMoneyDonors(pattern);
-                        } catch (e) {
-                          print('Error searching donors: $e');
-                          return [];
-                        }
-                      },
-                      itemBuilder: (context, MoneyDonor donor) {
-                        return ListTile(
-                          title: Row(
-                            children: [
-                              Expanded(child: Text(donor.name ?? '')),
-                              if (donor.isOrganization == true)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.blue.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: const Text(
-                                    'အဖွဲ့အစည်း',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.blue,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          subtitle:
-                              donor.phone != null ? Text(donor.phone!) : null,
-                          dense: true,
-                        );
-                      },
-                      onSuggestionSelected: (MoneyDonor donor) {
-                        setState(() {
-                          _selectedMoneyDonor = donor;
-                          _nameController.text = donor.name ?? '';
-                        });
-                      },
-                      noItemsFoundBuilder: (context) {
-                        return Column(
-                          children: [
-                            const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Text('မတွေ့ပါ'),
-                            ),
-                            ListTile(
-                              leading: const Icon(Icons.add_circle,
-                                  color: Colors.green),
-                              title: const Text('အလှူရှင်အသစ် ထည့်ရန်'),
-                              onTap: () {
-                                // Close the dialog first
-                                Navigator.of(context).pop();
-                                // Navigate to money donor form
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const MoneyDonorFormScreen(),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        );
-                      },
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'ဖြည့်သွင်းရန် လိုအပ်ပါသည်';
-                        }
-                        return null;
-                      },
+                    MoneyDonorLinkField(
+                      key: const ValueKey('ledger-add-donor'),
+                      controller: _donorLink,
+                      service: ref.read(moneyDonorServiceProvider),
+                      isMobile: isMobile,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -2234,23 +2242,6 @@ class _AddRecordDialogState extends ConsumerState<_AddRecordDialog> {
             ),
           ],
         ),
-
-        // Money donor form overlay
-        if (_showMoneyDonorForm)
-          MoneyDonorFormDialog(
-            onSaved: (MoneyDonor newDonor) {
-              setState(() {
-                _selectedMoneyDonor = newDonor;
-                _nameController.text = newDonor.name ?? '';
-                _showMoneyDonorForm = false;
-              });
-            },
-            onCancel: () {
-              setState(() {
-                _showMoneyDonorForm = false;
-              });
-            },
-          ),
       ],
     );
   }
@@ -2265,25 +2256,30 @@ class _AddRecordDialogState extends ConsumerState<_AddRecordDialog> {
     try {
       // Combine prefix + name + suffix for the donor name, space-separated
       // (empty parts skipped). Expenses use the name as-is.
-      final name = _nameController.text.trim();
+      final name = _isDonor
+          ? _donorLink.text.text.trim()
+          : _nameController.text.trim();
       String combinedName = name;
+      int? moneyDonorId;
       if (_isDonor) {
         final prefix = _prefixController.text.trim();
         final suffix = _suffixController.text.trim();
         combinedName =
             [prefix, name, suffix].where((p) => p.isNotEmpty).join(' ');
+
+        // The donor comes from the Name box alone: the prefix and suffix are
+        // this record's wording, not part of who gave.
+        moneyDonorId =
+            await _donorLink.resolve(ref.read(moneyDonorServiceProvider));
+        if (moneyDonorId == null) return;
       }
 
       final data = <String, dynamic>{
         'name': combinedName,
         'amount': int.parse(_amountController.text),
         'date': DateFormat('yyyy-MM-dd').format(_selectedDate),
+        if (moneyDonorId != null) 'money_donor_id': moneyDonorId,
       };
-
-      // Add money_donor_id if a donor was selected
-      if (_isDonor && _selectedMoneyDonor?.id != null) {
-        data['money_donor_id'] = _selectedMoneyDonor!.id!;
-      }
 
       if (_isDonor) {
         final service = ref.read(donarRecordServiceProvider);
@@ -2307,22 +2303,27 @@ class _AddRecordDialogState extends ConsumerState<_AddRecordDialog> {
         ),
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('မှတ်တမ်း သိမ်း၍ မရပါ။ ထပ်မံကြိုးစားပါ။'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _donorLink.dispose();
     _prefixController.dispose();
     _suffixController.dispose();
     _amountController.dispose();
@@ -2595,6 +2596,7 @@ class _EditDonorRecordDialogState
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _amountController = TextEditingController();
+  late final MoneyDonorLinkController _donorLink;
   late DateTime _selectedDate;
   bool _isLoading = false;
   bool _isDeleting = false;
@@ -2605,6 +2607,34 @@ class _EditDonorRecordDialogState
     _nameController.text = displayDonorRecordName(widget.donor);
     _amountController.text = widget.donor['amount']?.toString() ?? '';
     _selectedDate = DateTime.parse(widget.donor['date']);
+
+    // The record's wording and its donor are two things: rewording the record
+    // never renames the donor. A record with no donor yet starts from its own
+    // wording, which is usually close to the donor's name.
+    final linkedId = linkedMoneyDonorId(widget.donor);
+    final linked = widget.donor is Map ? widget.donor['moneyDonor'] : null;
+    if (linkedId != null) {
+      final donor = MoneyDonor(
+        id: linkedId,
+        name: linked is Map ? linked['name']?.toString() : null,
+        phone: linked is Map ? linked['phone']?.toString() : null,
+      );
+      _donorLink = MoneyDonorLinkController(
+        text: donor.name ?? '',
+        donor: donor,
+      );
+    } else {
+      _donorLink = MoneyDonorLinkController(text: _nameController.text);
+    }
+  }
+
+  void _openDonor(int donorId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MoneyDonorDetailScreen(donorId: donorId),
+      ),
+    );
   }
 
   @override
@@ -2678,11 +2708,12 @@ class _EditDonorRecordDialogState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       TextFormField(
+                        key: const ValueKey('ledger-edit-name'),
                         controller: _nameController,
                         minLines: 1,
                         maxLines: 3,
                         decoration: InputDecoration(
-                          labelText: 'အလှူရှင် အမည်',
+                          labelText: 'စာရင်းတွင် ရေးမည့် အမည်',
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -2694,6 +2725,18 @@ class _EditDonorRecordDialogState
                           }
                           return null;
                         },
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      MoneyDonorLinkField(
+                        key: const ValueKey('ledger-edit-donor'),
+                        controller: _donorLink,
+                        service: ref.read(moneyDonorServiceProvider),
+                        label: 'အလှူရှင် (အလှူရှင်စာရင်းမှ)',
+                        isMobile: MediaQuery.sizeOf(context).width < 700,
+                        borderRadius: 10,
+                        onOpenDonor: _openDonor,
                       ),
 
                       const SizedBox(height: 18),
@@ -2940,10 +2983,15 @@ class _EditDonorRecordDialogState
     });
 
     try {
+      final moneyDonorId =
+          await _donorLink.resolve(ref.read(moneyDonorServiceProvider));
+      if (moneyDonorId == null) return;
+
       final data = <String, dynamic>{
         'name': _nameController.text.trim(),
         'amount': int.parse(_amountController.text),
         'date': DateFormat('yyyy-MM-dd').format(_selectedDate),
+        'money_donor_id': moneyDonorId,
       };
 
       final service = ref.read(donarRecordServiceProvider);
@@ -2980,6 +3028,7 @@ class _EditDonorRecordDialogState
   @override
   void dispose() {
     _nameController.dispose();
+    _donorLink.dispose();
     _amountController.dispose();
     super.dispose();
   }

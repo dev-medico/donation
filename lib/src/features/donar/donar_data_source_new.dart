@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:donation/src/features/donar/money_donor_link_field.dart';
 import 'package:donation/utils/utils.dart';
 import 'package:syncfusion_flutter_datagrid/datagrid.dart';
 import 'package:intl/intl.dart';
@@ -80,18 +81,65 @@ class DonarDataSource extends DataGridSource {
             columnName: 'delete',
             value: ''),
       ]));
+      _linked.add(linkedMoneyDonorId(donar) != null);
     }
   }
 
   final List<DataGridRow> _donarData = [];
+
+  /// Whether each row's record belongs to a money donor, in row order.
+  final List<bool> _linked = [];
 
   @override
   List<DataGridRow> get rows => _donarData;
 
   @override
   DataGridRowAdapter buildRow(DataGridRow row) {
+    final index = _donarData.indexOf(row);
+    final linked = index >= 0 && _linked[index];
     return DataGridRowAdapter(
         cells: row.getCells().map<Widget>((e) {
+      if (e.columnName == 'အမည်') {
+        // The name opens the donor's page; a record with no donor yet says so.
+        return Container(
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.all(8.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  e.value.toString(),
+                  softWrap: true,
+                  style: linked
+                      ? const TextStyle(color: Color(0xFF1D4ED8))
+                      : null,
+                ),
+              ),
+              if (!linked) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFCD34D)),
+                  ),
+                  child: const Text(
+                    'မချိတ်ရသေး',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF854D0E),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      }
       if (e.columnName == 'edit') {
         return Container(
           alignment: Alignment.center,
