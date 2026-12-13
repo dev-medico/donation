@@ -55,7 +55,7 @@ class SpecialEventSummaryView extends StatelessWidget {
                 children: [
                   // The selected tab already reads မှတ်တမ်းချုပ်; say what
                   // the numbers cover instead of repeating it.
-                  Text('ကာလအားလုံး၊ ဓာတ်ခွဲခန်းအားလုံး',
+                  Text('ကာလအားလုံး၊ ဆေးရုံအားလုံး',
                       style: TextStyle(color: Colors.grey[700], fontSize: 13)),
                   const SizedBox(height: 12),
                   if (data == null) ...[

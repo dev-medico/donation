@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:donation/src/common_widgets/hospital_field.dart';
 import 'package:donation/responsive.dart';
 import 'package:donation/src/features/special_event/providers/special_event_provider.dart';
 import 'package:donation/src/features/special_event/special_event_data_source.dart';
@@ -225,7 +226,7 @@ class _SpecialEventListScreenState extends ConsumerState<SpecialEventListScreen>
         unawaited(ref.read(specialEventListProvider.notifier).search(value));
       },
       decoration: InputDecoration(
-        hintText: 'ဓာတ်ခွဲခန်းအမည်ဖြင့် ရှာရန်',
+        hintText: 'ဆေးရုံအမည်ဖြင့် ရှာရန်',
         prefixIcon: const Icon(Icons.search),
         suffixIcon: _searchController.text.isEmpty
             ? null
@@ -294,7 +295,7 @@ class _SpecialEventListScreenState extends ConsumerState<SpecialEventListScreen>
                 const SizedBox(height: 8),
                 Text(
                   isSearching
-                      ? 'အခြားဓာတ်ခွဲခန်းအမည်ဖြင့် ထပ်ရှာနိုင်ပါသည်။'
+                      ? 'အခြားဆေးရုံအမည်ဖြင့် ထပ်ရှာနိုင်ပါသည်။'
                       : 'မှတ်တမ်းအသစ် ထည့်နိုင်သလို အောက်သို့ဆွဲ၍ ပြန်ယူနိုင်ပါသည်။',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey[600]),
@@ -452,7 +453,7 @@ class _SpecialEventListScreenState extends ConsumerState<SpecialEventListScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            lab.isEmpty ? 'ဓာတ်ခွဲခန်းအမည် မရှိပါ' : lab,
+                            lab.isEmpty ? 'ဆေးရုံအမည် မရှိပါ' : lab,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -615,7 +616,7 @@ class _SpecialEventListScreenState extends ConsumerState<SpecialEventListScreen>
                     padding: const EdgeInsets.all(8.0),
                     alignment: Alignment.center,
                     child: const Text(
-                      'Lab Name',
+                      'ဆေးရုံ/ဆေးခန်း',
                       style: TextStyle(
                           color: Colors.white, fontWeight: FontWeight.bold),
                     ))),
@@ -1246,18 +1247,22 @@ class _AddSpecialEventDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextFormField(
+            // The same hospital picker as the donation record, so one
+            // hospital is never spelled two ways.
+            HospitalField(
               key: const ValueKey('special-event-add-lab-name'),
               controller: _labNameController,
+              isMobile: isMobile,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
-                labelText: 'Lab Name *',
+                labelText: 'ဆေးရုံ/ဆေးခန်း *',
+                hintText: 'အမည်ရိုက်၍ ရွေးပါ',
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return 'Lab Name ဖြည့်သွင်းပါ';
+                  return 'ဆေးရုံ/ဆေးခန်း ရွေးပါ';
                 }
                 return null;
               },
@@ -1616,18 +1621,22 @@ class _EditSpecialEventDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextFormField(
+            // The same hospital picker as the donation record, so one
+            // hospital is never spelled two ways.
+            HospitalField(
               key: const ValueKey('special-event-edit-lab-name'),
               controller: _labNameController,
+              isMobile: isMobile,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
-                labelText: 'Lab Name *',
+                labelText: 'ဆေးရုံ/ဆေးခန်း *',
+                hintText: 'အမည်ရိုက်၍ ရွေးပါ',
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return 'Lab Name ဖြည့်သွင်းပါ';
+                  return 'ဆေးရုံ/ဆေးခန်း ရွေးပါ';
                 }
                 return null;
               },

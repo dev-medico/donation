@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
+import 'package:donation/src/common_widgets/hospital_field.dart';
 import 'package:donation/src/features/donation/models/donation.dart';
 import 'package:donation/data/response/township_response/datum.dart';
 import 'package:donation/data/response/township_response/township_response.dart';
@@ -62,27 +63,6 @@ class _BloodDonationEditScreenState
   bool isLoading = false;
 
   List<String> hospitalsSelected = <String>[];
-  List<String> hospitals = <String>[
-    "ငွေမိုးဆေးရုံ",
-    "မော်လမြိုင်ပြည်သူ့ဆေးရုံကြီး",
-    "ဇာနည်ဘွားဆေးရုံ",
-    "ရတနာမွန်ဆေးရုံ",
-    "တော်ဝင်ဆေးရုံ",
-    "ရွှေလမင်းဆေးရုံ",
-    "ခရစ်ယာန်အရေပြားဆေးရုံ",
-    "အေးသန္တာဆေးရုံ",
-    "မေတ္တာရိပ်ဆေးခန်း",
-    "ဇာနည်အောင်ဆေးရုံ",
-    "ဇာသပြင်တိုက်နယ်ဆေးရုံ",
-    "လွမ်းသာဆေးခန်း",
-    "ချမ်းသာသုခဆေးခန်း",
-    "ချမ်းမြေ့ဂုဏ်ဆေးခန်း",
-    "အေဝမ်းဆေးခန်း",
-    "ကျိုက်မရောမြို့နယ်ဆေးရုံ",
-    "ကောင်းဆေးခန်း",
-    "မုတ္တမတိုက်နယ်ဆေးရုံ",
-    "အမေရိကန်ဆေးရုံ"
-  ];
 
   List<String> diseasesSelected = <String>[];
   List<String> diseases = <String>[
@@ -695,27 +675,7 @@ class _BloodDonationEditScreenState
                 SizedBox(height: 16),
 
                 // Hospital input
-                TypeAheadField(
-                  textFieldConfiguration: TextFieldConfiguration(
-                    controller: hospitalController,
-                    decoration: InputDecoration(
-                      labelText: 'ဆေးရုံ/ဆေးခန်း',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  suggestionsCallback: (pattern) {
-                    return hospitals.where((item) =>
-                        item.toLowerCase().contains(pattern.toLowerCase()));
-                  },
-                  itemBuilder: (context, String suggestion) {
-                    return ListTile(
-                      title: Text(suggestion),
-                    );
-                  },
-                  onSuggestionSelected: (String suggestion) {
-                    hospitalController.text = suggestion;
-                  },
-                ),
+                HospitalField(controller: hospitalController),
               ],
             ),
           ),

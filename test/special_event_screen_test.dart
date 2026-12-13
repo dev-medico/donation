@@ -61,6 +61,15 @@ class _FakeSpecialEventService extends SpecialEventService {
     calls.add((page: page, limit: limit, query: query));
     return handler(page, limit, query);
   }
+
+  final created = <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>> createSpecialEvent(
+      Map<String, dynamic> data) async {
+    created.add(Map<String, dynamic>.from(data));
+    return {'id': 900 + created.length, ...data};
+  }
 }
 
 class _FakeReportService extends ReportService {
@@ -191,7 +200,7 @@ void main() {
       await _pumpSpecialEventScreen(tester, service, size: size);
       await tester.tap(find.byKey(const ValueKey('special-event-summary-tab')));
       await tester.pumpAndSettle();
-      expect(find.text('ကာလအားလုံး၊ ဓာတ်ခွဲခန်းအားလုံး'), findsOneWidget);
+      expect(find.text('ကာလအားလုံး၊ ဆေးရုံအားလုံး'), findsOneWidget);
       expect(find.text('မှတ်တမ်း 124 ခုမှ'), findsOneWidget);
       expect(find.text('214'), findsOneWidget);
       final vdrl = find.byKey(const ValueKey('special-event-total-vdrl_test'));
@@ -413,10 +422,75 @@ void main() {
 
     await tester.tap(save);
     await tester.pump();
-    expect(find.text('Lab Name ဖြည့်သွင်းပါ'), findsOneWidget);
+    expect(find.text('ဆေးရုံ/ဆေးခန်း ရွေးပါ'), findsOneWidget);
     expect(
         find.byKey(const ValueKey('special-event-add-page')), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('the hospital is picked from the shared list, as on a donation',
+      (tester) async {
+    final service = _FakeSpecialEventService((page, limit, query) async {
+      return _page(events: []);
+    });
+
+    await _pumpSpecialEventScreen(tester, service);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ဆေးရုံ/ဆေးခန်း *'), findsOneWidget);
+    expect(find.text('Lab Name *'), findsNothing);
+
+    final hospital = find.descendant(
+      of: find.byKey(const ValueKey('special-event-add-lab-name')),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(hospital);
+    await tester.enterText(hospital, 'ငွေမိုး');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    final suggestion = find.widgetWithText(ListTile, 'ငွေမိုးဆေးရုံ');
+    expect(suggestion, findsOneWidget);
+    await tester.tap(suggestion);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(hospital).controller!.text,
+      'ငွေမိုးဆေးရုံ',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('special-event-add-save')));
+    await tester.pumpAndSettle();
+
+    expect(service.created.single['lab_name'], 'ငွေမိုးဆေးရုံ');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a hospital that is not on the list can still be typed',
+      (tester) async {
+    final service = _FakeSpecialEventService((page, limit, query) async {
+      return _page(events: []);
+    });
+
+    await _pumpSpecialEventScreen(tester, service);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    final hospital = find.descendant(
+      of: find.byKey(const ValueKey('special-event-add-lab-name')),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(hospital);
+    await tester.enterText(hospital, 'ဘားအံပြည်သူ့ဆေးရုံ');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('special-event-add-save')));
+    await tester.pumpAndSettle();
+
+    expect(service.created.single['lab_name'], 'ဘားအံပြည်သူ့ဆေးရုံ');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('mobile edit form also uses the full-screen route',
