@@ -68,8 +68,11 @@ The dated list of money the group received and money it spent.
 _Avoid_: finance, donar list
 
 **Income Record**:
-One amount received from a Money Donor on a date. It belongs to exactly one Money Donor and may word the name its own way for the occasion.
+One amount received on a date. It belongs to one Money Donor, and may word the name its own way for the occasion, unless it is Unlinked Income.
 _Avoid_: donar record, donor record
+
+**Unlinked Income**:
+An Income Record that belongs to no Money Donor, such as a collection box or a gift from someone who does not want to be named.
 
 **Expense Record** (အသုံးစရိတ်):
 One amount the group spent on a date, with what it was for.
@@ -78,6 +81,9 @@ One amount the group spent on a date, with what it was for.
 
 **Monthly Summary** (လချုပ်) and **Yearly Summary** (နှစ်ချုပ်):
 The totals and breakdowns for one calendar month or one calendar year.
+
+**Income by Donor** (အလှူရှင်အလိုက် ရငွေ):
+The Ledger's income for one month or one year laid out by Money Donor, with Unlinked Income as its own line. Its total is the Ledger's income for the same period.
 
 **Special Event** (ထူးခြားဖြစ်စဉ်):
 The number of abnormal blood-test findings recorded at one Hospital on one date.
