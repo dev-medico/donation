@@ -1,0 +1,5 @@
+1.5.19
+• Find blood donors: donors with a note have their own list, and people about to finish the 4-month wait come first.
+• Patients: monthly and yearly summary. The same-patient warning now finds a name under any title, shows every match and opens the record.
+• Donors: who gave how much in a month or a year, from the income ledger.
+• Special Events: the hospital is picked from the list.

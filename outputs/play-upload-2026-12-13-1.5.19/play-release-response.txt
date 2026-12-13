@@ -1,0 +1,14 @@
+app-release.aab (65.7 MB) → com.red.juniors production, rollout 100%, notes en-US
+live tracks before:
+production: completed  codes 193  "1.5.18"  notes en-US
+beta: (no releases)
+alpha: (no releases)
+internal: (no releases)
+uploading…
+uploaded: version code 194, sha256 5644547e6e6664780ab06b799cf39d1b94cfa897ac78909fd03e5decdd04f075
+committed: production release 194 completed (sent for Google review; live when it passes)
+live tracks after:
+production: completed  codes 194  "1.5.19"  notes en-US
+beta: (no releases)
+alpha: (no releases)
+internal: (no releases)

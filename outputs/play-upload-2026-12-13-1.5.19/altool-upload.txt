@@ -1,0 +1,10 @@
+Running altool at path '/Applications/Xcode.app/Contents/SharedFrameworks/ContentDelivery.framework/Resources/altool'...
+
+2026-12-13 23:03:19.151 ERROR: [ContentDelivery.Uploader.7BF6C2D900] Failed to create URL for 'CDUploaderStateInfoResumeFilePath'. The file doesn’t exist. (4) The file doesn’t exist.
+2026-12-13 23:03:19.154  INFO: [ContentDelivery.Uploader.7BF6C2D900] 
+==========================================
+UPLOAD SUCCEEDED with no errors
+Delivery UUID: 825bd15b-4715-4058-8b8c-c7b4f434996f
+Transferred 28148357 bytes in 8.832 seconds (3.2MB/s, 25.498Mbps)
+==========================================
+No errors uploading archive at '/Users/sithuaung/Downloads/red-juniors-1.5.19-194.ipa'.

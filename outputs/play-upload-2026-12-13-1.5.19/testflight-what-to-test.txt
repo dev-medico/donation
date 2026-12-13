@@ -1,0 +1,8 @@
+Find Blood Donors has separate lists for donors still waiting and donors with a note. Patients have a monthly and a yearly summary. Donors have a new "income by donor" summary for a month or a year. Special Events pick the hospital from the list. The same-patient warning now shows every possible match and can open the existing record.
+
+Please verify:
+• Find Blood Donors: the waiting list starts with the people closest to finishing the four-month wait; the note list shows only donors with a note.
+• Patients: open the monthly and the yearly summary and change the year.
+• Donors: open the yearly income summary, tap a month, then tap a donor.
+• Ledger: add an income with a name that is not on the donor list; the app asks what to do.
+• Add a patient who is already on file under another title: the warning lists the record and "open the record" goes to it.
