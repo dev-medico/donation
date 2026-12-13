@@ -1,4 +1,5 @@
 import 'package:donation/src/features/patient/models/patient.dart';
+import 'package:donation/src/features/patient/patient_detail_screen.dart';
 import 'package:donation/src/features/patient/providers/patient_provider.dart';
 import 'package:donation/src/features/services/patient_service.dart';
 import 'package:donation/src/features/patient/widgets/age_input.dart';
@@ -32,9 +33,17 @@ class PatientFormScreen extends ConsumerStatefulWidget {
 class DuplicatePatientSummaryCard extends StatelessWidget {
   final Patient patient;
 
+  /// The record's donation history, when the server sent it.
+  final PatientMatch? match;
+
+  /// Opens this record instead of adding a new patient.
+  final VoidCallback? onOpen;
+
   const DuplicatePatientSummaryCard({
     super.key,
     required this.patient,
+    this.match,
+    this.onOpen,
   });
 
   @override
@@ -69,17 +78,167 @@ class DuplicatePatientSummaryCard extends StatelessWidget {
           const SizedBox(height: 4),
           _DuplicatePatientDetailRow(
             label: 'သွေးအုပ်စု',
-            value: bloodType.isEmpty ? '-' : bloodType,
+            value: bloodType.isEmpty ? 'မထည့်ရသေး' : bloodType,
           ),
           const SizedBox(height: 4),
           _DuplicatePatientDetailRow(
             label: 'လိပ်စာ',
             value: address.isEmpty ? '-' : address,
           ),
+          if (match != null) ...[
+            const SizedBox(height: 4),
+            _DuplicatePatientDetailRow(
+              label: 'သွေးရရှိမှု',
+              value: match!.donationCount == 0
+                  ? 'မှတ်တမ်း မရှိသေး'
+                  : '${match!.donationCount} ကြိမ်',
+            ),
+            if (match!.donationCount > 0) ...[
+              const SizedBox(height: 4),
+              _DuplicatePatientDetailRow(
+                label: 'နောက်ဆုံး',
+                value: [
+                  _matchDate(match!.lastDonationDate),
+                  (match!.lastHospital ?? '').trim(),
+                  (match!.lastDisease ?? '').trim(),
+                ].where((part) => part.isNotEmpty).join(' · '),
+              ),
+            ],
+          ],
+          if (onOpen != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: ValueKey('duplicate-patient-open-${patient.id}'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: primaryColor,
+                  side: BorderSide(color: primaryColor),
+                  minimumSize: const Size.fromHeight(44),
+                ),
+                onPressed: onOpen,
+                icon: const Icon(Icons.person_search_outlined, size: 18),
+                label: const Text('ဤလူနာ ဖြစ်သည် — မှတ်တမ်းဖွင့်မည်'),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// `2025-04-06 00:00:00` as 6-4-2025.
+String _matchDate(String? value) {
+  final date = DateTime.tryParse((value ?? '').trim());
+  return date == null ? '' : '${date.day}-${date.month}-${date.year}';
+}
+
+/// What staff decided about a patient who may already be on file.
+class DuplicatePatientDecision {
+  /// It is this patient: open that record, add nothing.
+  const DuplicatePatientDecision.open(Patient this.patient) : addAsNew = false;
+
+  /// It is somebody else of the same name: add the new patient.
+  const DuplicatePatientDecision.addAsNew()
+      : patient = null,
+        addAsNew = true;
+
+  final Patient? patient;
+  final bool addAsNew;
+}
+
+/// Shows every record that may be the patient being entered and asks whether
+/// it is one of them. Returns null when staff go back to the form.
+Future<DuplicatePatientDecision?> showDuplicatePatientDialog(
+  BuildContext context,
+  List<PatientMatch> matches,
+) {
+  return showDialog<DuplicatePatientDecision>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const ValueKey('duplicate-patient-dialog'),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      title: const Text(
+        'ဤလူနာ စာရင်းတွင် ရှိပြီးသား ဖြစ်နိုင်သည်',
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      ),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'အမည် (ဦး/ဒေါ်/ကို/မ မထည့်ဘဲ) နှင့် ရပ်ကွက်/ကျေးရွာ တူသော '
+                'လူနာ ${matches.length} ဦး တွေ့သည်။ အသက်၊ သွေးအုပ်စုနှင့် '
+                'နောက်ဆုံး သွေးရရှိမှုကို ကြည့်၍ တစ်ဦးတည်း ဟုတ်မဟုတ် '
+                'ဆုံးဖြတ်ပါ။',
+                style: const TextStyle(fontSize: 14, height: 1.6),
+              ),
+              for (final match in matches) ...[
+                const SizedBox(height: 12),
+                DuplicatePatientSummaryCard(
+                  patient: match.patient,
+                  match: match,
+                  onOpen: match.patient.id == null
+                      ? null
+                      : () => Navigator.pop(
+                            ctx,
+                            DuplicatePatientDecision.open(match.patient),
+                          ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actionsOverflowButtonSpacing: 4,
+      actions: [
+        TextButton(
+          key: const ValueKey('duplicate-patient-back'),
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('ပြန်ပြင်မည်'),
+        ),
+        TextButton(
+          key: const ValueKey('duplicate-patient-add'),
+          onPressed: () =>
+              Navigator.pop(ctx, const DuplicatePatientDecision.addAsNew()),
+          child: const Text('အမည်တူ အခြားသူ ဖြစ်သည် — အသစ်ထည့်မည်'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Tells staff that an edit left some donations as they were, and why.
+Future<void> showKeptDonationsNotice(BuildContext context, int kept) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const ValueKey('patient-kept-donations'),
+      title: const Text(
+        'လိပ်စာ မတူသော မှတ်တမ်းများကို မပြောင်းပါ',
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      ),
+      content: Text(
+        'ဤလူနာ၏ အမည်အောက်တွင် အခြားလိပ်စာဖြင့် မှတ်ထားသော '
+        'သွေးလှူမှတ်တမ်း $kept ခု ရှိသည်။ ၎င်းတို့၏ လိပ်စာကို '
+        'ယခင်အတိုင်း ထားပါသည်။\n\n'
+        'အမည်တူ အခြားလူနာတစ်ဦး၏ မှတ်တမ်းများ ဖြစ်နိုင်သည်။ '
+        'လူနာ၏ သွေးလှူမှတ်တမ်းစာရင်းတွင် စစ်ဆေးပါ။',
+        style: const TextStyle(fontSize: 14, height: 1.6),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('patient-kept-donations-ok'),
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('နားလည်ပါပြီ'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _DuplicatePatientDetailRow extends StatelessWidget {
@@ -255,18 +414,29 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
       };
 
       final service = ref.read(patientServiceProvider);
+      var keptElsewhere = 0;
 
       if (isEditing) {
-        await service.updatePatient(widget.patient!.id!, data);
+        final update =
+            await service.updatePatientAndReport(widget.patient!.id!, data);
+        keptElsewhere = update.donationsKept;
       } else {
         try {
           await service.createPatient(data);
         } on DuplicatePatientException catch (dup) {
-          // A patient matching on ALL of name + blood type + township +
-          // ward/village already exists. Let the user see the match and
-          // choose whether this is really a new patient.
-          final addAnyway = await _confirmAddDuplicate(dup.existing) ?? false;
-          if (!addAnyway) return; // stay on the form; finally resets loading
+          // The patient may already be on file. Staff see every candidate
+          // with its donation history and decide: open that record, or add
+          // this one as a different person of the same name.
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          final decision =
+              await showDuplicatePatientDialog(context, dup.matches);
+          if (decision == null || !mounted) return; // back to the form
+          if (decision.patient != null) {
+            _openExisting(decision.patient!);
+            return;
+          }
+          setState(() => _isLoading = true);
           await service.createPatient(data, force: true);
         }
       }
@@ -280,7 +450,11 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
           ),
         );
         widget.onSaved?.call();
-        Navigator.pop(context);
+        if (keptElsewhere > 0) {
+          setState(() => _isLoading = false);
+          await showKeptDonationsNotice(context, keptElsewhere);
+        }
+        if (mounted) Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
@@ -295,44 +469,16 @@ class _PatientFormScreenState extends ConsumerState<PatientFormScreen> {
     }
   }
 
-  /// Warn that a potentially matching patient exists and ask whether to add
-  /// this one anyway. Returns true when the user chooses to proceed.
-  Future<bool?> _confirmAddDuplicate(Patient existing) {
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('အလားတူ လူနာ ရှိနေပါသည်'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'အမည်၊ သွေးအုပ်စု၊ မြို့နယ်နှင့် ရပ်ကွက်/ကျေးရွာ အားလုံး တူညီသော လူနာ ရှိနေပါသည်။ အောက်ပါအချက်များကို တိုက်ဆိုင်စစ်ဆေးပါ။',
-                style: TextStyle(fontSize: 14),
-              ),
-              const SizedBox(height: 12),
-              DuplicatePatientSummaryCard(patient: existing),
-              const SizedBox(height: 12),
-              const Text('ထပ်မံ ထည့်သွင်းလိုပါသလား?',
-                  style: TextStyle(fontSize: 14)),
-            ],
-          ),
+  /// Leaves the form for the record staff recognised as this patient.
+  void _openExisting(Patient existing) {
+    if (!mounted || existing.id == null) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PatientDetailScreen(
+          patientId: existing.id!,
+          onChanged: widget.onSaved,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('မထည့်တော့ပါ'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('ထပ်မံထည့်မည်'),
-          ),
-        ],
       ),
     );
   }

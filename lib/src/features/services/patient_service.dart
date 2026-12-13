@@ -10,10 +10,70 @@ class DuplicatePatientException implements Exception {
   final Patient existing;
   final String message;
 
-  DuplicatePatientException(this.existing, this.message);
+  /// Every record that may be this patient, the likeliest first, each with
+  /// what tells two people apart.
+  final List<PatientMatch> matches;
+
+  DuplicatePatientException(
+    this.existing,
+    this.message, {
+    List<PatientMatch>? matches,
+  }) : matches = matches == null || matches.isEmpty
+            ? [PatientMatch(patient: existing)]
+            : matches;
 
   @override
   String toString() => message;
+}
+
+/// A patient record that may be the person being entered, with the donation
+/// history that helps staff decide.
+class PatientMatch {
+  const PatientMatch({
+    required this.patient,
+    this.donationCount = 0,
+    this.lastDonationDate,
+    this.lastHospital,
+    this.lastDisease,
+  });
+
+  final Patient patient;
+  final int donationCount;
+
+  /// As the server sends it: `yyyy-MM-dd HH:mm:ss`.
+  final String? lastDonationDate;
+  final String? lastHospital;
+  final String? lastDisease;
+
+  factory PatientMatch.fromJson(Map<String, dynamic> json) {
+    final sent = json['donation_count'];
+    final count =
+        sent is int ? sent : int.tryParse(sent?.toString() ?? '') ?? 0;
+    return PatientMatch(
+      patient: Patient.fromJson({...json, 'donation_count': count}),
+      donationCount: count,
+      lastDonationDate: json['last_donation_date']?.toString(),
+      lastHospital: json['last_hospital']?.toString(),
+      lastDisease: json['last_disease']?.toString(),
+    );
+  }
+}
+
+/// What saving an edited patient did to the donations linked to the record.
+class PatientUpdate {
+  const PatientUpdate({
+    required this.patient,
+    this.donationsSynced = 0,
+    this.donationsKept = 0,
+  });
+
+  final Patient patient;
+
+  /// Donations that showed the old name or address and now show the new one.
+  final int donationsSynced;
+
+  /// Donations written with another address, left as they are.
+  final int donationsKept;
 }
 
 class PatientService extends BaseService {
@@ -132,9 +192,16 @@ class PatientService extends BaseService {
         return Patient.fromJson(data['data']);
       }
       if (data['status'] == 'duplicate') {
+        final matches = data['matches'];
         throw DuplicatePatientException(
           Patient.fromJson(data['data']),
           (data['message'] as String?) ?? 'ဤလူနာ ရှိပြီးသား ဖြစ်နေပါသည်။',
+          matches: [
+            if (matches is List)
+              for (final match in matches)
+                if (match is Map)
+                  PatientMatch.fromJson(Map<String, dynamic>.from(match)),
+          ],
         );
       }
     }
@@ -144,6 +211,15 @@ class PatientService extends BaseService {
 
   /// Update existing patient
   Future<Patient> updatePatient(int id, Map<String, dynamic> patientData) async {
+    return (await updatePatientAndReport(id, patientData)).patient;
+  }
+
+  /// Update a patient and say what happened to the linked donations: a new
+  /// name or address reaches only the donations that showed the old one.
+  Future<PatientUpdate> updatePatientAndReport(
+    int id,
+    Map<String, dynamic> patientData,
+  ) async {
     final response = await apiClient.post(
       '/patient/update',
       queryParameters: {'id': id.toString()},
@@ -153,7 +229,13 @@ class PatientService extends BaseService {
     if (response.statusCode == 200) {
       final Map<String, dynamic> data = response.data;
       if (data['status'] == 'ok') {
-        return Patient.fromJson(data['data']);
+        int count(dynamic value) =>
+            value is int ? value : int.tryParse(value?.toString() ?? '') ?? 0;
+        return PatientUpdate(
+          patient: Patient.fromJson(data['data']),
+          donationsSynced: count(data['donations_synced']),
+          donationsKept: count(data['donations_kept']),
+        );
       }
     }
 
