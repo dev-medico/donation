@@ -160,14 +160,17 @@ class _PreviewDonorStore {
 
 SearchMemberAnalysis _analyze(List<Member> members) {
   var green = 0;
-  var yellow = 0;
+  var waiting = 0;
+  var note = 0;
   var red = 0;
   for (final member in members) {
     switch (DonorEligibility.fromMember(member).level) {
       case DonorEligibilityLevel.eligible:
         green += 1;
-      case DonorEligibilityLevel.caution:
-        yellow += 1;
+      case DonorEligibilityLevel.waiting:
+        waiting += 1;
+      case DonorEligibilityLevel.note:
+        note += 1;
       case DonorEligibilityLevel.disabled:
         red += 1;
     }
@@ -176,7 +179,8 @@ SearchMemberAnalysis _analyze(List<Member> members) {
   return SearchMemberAnalysis(
     total: members.length,
     green: green,
-    yellow: yellow,
+    waiting: waiting,
+    note: note,
     red: red,
     calculatedOn: DateTime(now.year, now.month, now.day),
   );

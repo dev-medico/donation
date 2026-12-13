@@ -2,28 +2,35 @@ import 'dart:math' as math;
 
 import 'package:donation/src/features/donation_member/domain/member.dart';
 
-/// The three visual states used by the Find Blood directory.
+/// The four lists of the Find Donors page. Every member is in exactly one,
+/// taking the first that applies in this order: [disabled] (turned off),
+/// [note], [waiting], [eligible] (can donate).
 enum DonorEligibilityLevel {
   eligible,
-  caution,
+  waiting,
+  note,
   disabled,
 }
 
 extension DonorEligibilityLevelApi on DonorEligibilityLevel {
-  /// Stable values shared with the Find Blood backend contract.
+  /// Stable values shared with the Find Donors backend contract.
   String get apiValue => switch (this) {
         DonorEligibilityLevel.eligible => 'green',
-        DonorEligibilityLevel.caution => 'yellow',
+        DonorEligibilityLevel.waiting => 'waiting',
+        DonorEligibilityLevel.note => 'note',
         DonorEligibilityLevel.disabled => 'red',
       };
 }
 
 /// A single, testable interpretation of a donor's saved availability,
-/// last-donation date, and remark.
+/// last-donation date, and note.
 ///
-/// Manual availability is authoritative. A donor who has been switched off is
-/// always red. Otherwise a saved remark or an unfinished four-calendar-month
-/// waiting period is yellow. Only donors without either restriction are green.
+/// Manual availability is authoritative: a donor who has been turned off is
+/// always [DonorEligibilityLevel.disabled]. Otherwise a saved note puts the
+/// donor in [DonorEligibilityLevel.note], whether or not they are also inside
+/// the waiting period, because the note is the caution staff must read first.
+/// An unfinished four-calendar-month waiting period without a note is
+/// [DonorEligibilityLevel.waiting]. Everyone else can donate.
 class DonorEligibility {
   static const int waitingPeriodMonths = 4;
 
@@ -69,11 +76,15 @@ class DonorEligibility {
     final remark = normalizeRemark(member.note);
     final hasRemark = remark.isNotEmpty;
 
+    // A last-donation date that cannot be read is treated like an unfinished
+    // wait: it is a date problem, and it must never show as able to donate.
     final level = !member.canDonate
         ? DonorEligibilityLevel.disabled
-        : (hasRemark || waiting || invalidLastDate)
-            ? DonorEligibilityLevel.caution
-            : DonorEligibilityLevel.eligible;
+        : hasRemark
+            ? DonorEligibilityLevel.note
+            : (waiting || invalidLastDate)
+                ? DonorEligibilityLevel.waiting
+                : DonorEligibilityLevel.eligible;
 
     return DonorEligibility(
       level: level,

@@ -133,16 +133,22 @@ class SearchMemberAnalysis {
   const SearchMemberAnalysis({
     required this.total,
     required this.green,
-    required this.yellow,
+    required this.waiting,
+    required this.note,
     required this.red,
     this.calculatedOn,
   });
 
   factory SearchMemberAnalysis.fromJson(Map<String, dynamic> json) {
+    // A backend from before the two lists were split sends only `yellow`,
+    // the two together; show it as waiting rather than lose the count.
+    final yellow = _parseInt(json['yellow']) ?? 0;
+    final note = _parseInt(json['note']) ?? 0;
     return SearchMemberAnalysis(
       total: _parseInt(json['total']) ?? 0,
       green: _parseInt(json['green']) ?? 0,
-      yellow: _parseInt(json['yellow']) ?? 0,
+      waiting: _parseInt(json['waiting']) ?? (yellow - note),
+      note: note,
       red: _parseInt(json['red']) ?? 0,
       calculatedOn: DateTime.tryParse(json['calculated_on']?.toString() ?? ''),
     );
@@ -150,7 +156,15 @@ class SearchMemberAnalysis {
 
   final int total;
   final int green;
-  final int yellow;
+
+  /// Inside the four-month waiting period, with no note.
+  final int waiting;
+
+  /// Has a note, whether or not also inside the waiting period.
+  final int note;
+
+  /// The two together, as Smart Search still shows them.
+  int get yellow => waiting + note;
   final int red;
   final DateTime? calculatedOn;
 }

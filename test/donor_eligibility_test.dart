@@ -34,7 +34,8 @@ void main() {
       );
     });
 
-    test('a real remark is yellow and preserved for display', () {
+    test('a real note puts the donor in the note list and is kept for display',
+        () {
       final result = DonorEligibility.fromMember(
         Member(
           status: 'available',
@@ -44,11 +45,43 @@ void main() {
         now: now,
       );
 
-      expect(result.level, DonorEligibilityLevel.caution);
+      expect(result.level, DonorEligibilityLevel.note);
       expect(result.remark, 'ဖုန်းဆက်ပြီးမှ လှူဒါန်းရန်');
     });
 
-    test('legacy dash notes are empty and do not turn a donor yellow', () {
+    test('a note wins over an unfinished wait, which is still reported', () {
+      final result = DonorEligibility.fromMember(
+        Member(
+          status: 'available',
+          note: 'ဖုန်းစက်ပိတ်ထား',
+          lastDate: '2026-07-01',
+        ),
+        now: now,
+      );
+
+      expect(result.level, DonorEligibilityLevel.note);
+      expect(result.isWaiting, isTrue);
+      expect(result.nextEligibleDate, DateTime(2026, 11, 1));
+    });
+
+    test('turned off wins over a note', () {
+      final result = DonorEligibility.fromMember(
+        Member(status: 'not_available', note: 'ဖုန်းစက်ပိတ်ထား'),
+        now: now,
+      );
+
+      expect(result.level, DonorEligibilityLevel.disabled);
+      expect(result.hasRemark, isTrue);
+    });
+
+    test('each list has its own stable API value', () {
+      expect(
+        DonorEligibilityLevel.values.map((level) => level.apiValue),
+        ['green', 'waiting', 'note', 'red'],
+      );
+    });
+
+    test('legacy dash notes are empty and do not count as a note', () {
       for (final note in [null, '', '   ', '-', '—', '–']) {
         final result = DonorEligibility.fromMember(
           Member(
@@ -64,13 +97,13 @@ void main() {
       }
     });
 
-    test('less than four calendar months is yellow with eligible date', () {
+    test('less than four calendar months is waiting with eligible date', () {
       final result = DonorEligibility.fromMember(
         Member(status: 'available', lastDate: '2026-04-12'),
         now: now,
       );
 
-      expect(result.level, DonorEligibilityLevel.caution);
+      expect(result.level, DonorEligibilityLevel.waiting);
       expect(result.isWaiting, isTrue);
       expect(result.nextEligibleDate, DateTime(2026, 8, 12));
       expect(result.remainingMonths, 0);
@@ -101,13 +134,14 @@ void main() {
       expect(result.lastDonationDate, isNull);
     });
 
-    test('an invalid non-empty last date is safely yellow', () {
+    test('an unreadable last date is treated as waiting, never as can donate',
+        () {
       final result = DonorEligibility.fromMember(
         Member(status: 'available', lastDate: 'not-a-date'),
         now: now,
       );
 
-      expect(result.level, DonorEligibilityLevel.caution);
+      expect(result.level, DonorEligibilityLevel.waiting);
       expect(result.hasInvalidLastDonationDate, isTrue);
     });
 

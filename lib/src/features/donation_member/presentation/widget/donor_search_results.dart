@@ -56,7 +56,8 @@ class DonorSearchResults extends StatelessWidget {
     final serverAnalysis = analysis;
     final counts = <DonorEligibilityLevel, int>{
       DonorEligibilityLevel.eligible: serverAnalysis?.green ?? 0,
-      DonorEligibilityLevel.caution: serverAnalysis?.yellow ?? 0,
+      DonorEligibilityLevel.waiting: serverAnalysis?.waiting ?? 0,
+      DonorEligibilityLevel.note: serverAnalysis?.note ?? 0,
       DonorEligibilityLevel.disabled: serverAnalysis?.red ?? 0,
     };
     final globalTotal = serverAnalysis?.total ?? filteredTotal;
@@ -172,7 +173,8 @@ class _LoadedCountCaption extends StatelessWidget {
   Widget build(BuildContext context) {
     final category = switch (selectedLevel) {
       DonorEligibilityLevel.eligible => 'လှူနိုင်သူ',
-      DonorEligibilityLevel.caution => 'စစ်ဆေးရန်',
+      DonorEligibilityLevel.waiting => 'လ မပြည့်သေးသူ',
+      DonorEligibilityLevel.note => 'မှတ်ချက်ရှိသူ',
       DonorEligibilityLevel.disabled => 'ပိတ်ထားသူ',
       null => 'ကိုက်ညီသူ',
     };
@@ -320,13 +322,23 @@ class _EligibilityPalette {
           foreground: Color(0xFF166534),
           icon: Icons.check_circle_outline,
         );
-      case DonorEligibilityLevel.caution:
+      case DonorEligibilityLevel.waiting:
         return const _EligibilityPalette(
           background: Color(0xFFFFFBEB),
           surface: Color(0xFFFEF3C7),
           border: Color(0xFFFCD34D),
           foreground: Color(0xFF854D0E),
           icon: Icons.schedule_outlined,
+        );
+      // A note is a different kind of caution from the calendar wait, so it
+      // has its own colour: staff tell the two lists apart at a glance.
+      case DonorEligibilityLevel.note:
+        return const _EligibilityPalette(
+          background: Color(0xFFEFF6FF),
+          surface: Color(0xFFDBEAFE),
+          border: Color(0xFF93C5FD),
+          foreground: Color(0xFF1E40AF),
+          icon: Icons.sticky_note_2_outlined,
         );
       case DonorEligibilityLevel.disabled:
         return const _EligibilityPalette(
@@ -363,41 +375,46 @@ class _DirectorySummary extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE2E8F0)),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _AllSummaryChip(
-              total: total,
-              selected: selectedLevel == null,
-              onTap: () => onSelected(null),
-            ),
-            const SizedBox(width: 5),
-            _SummaryChip(
-              level: DonorEligibilityLevel.eligible,
-              label: 'လှူနိုင်',
-              count: counts[DonorEligibilityLevel.eligible] ?? 0,
-              selected: selectedLevel == DonorEligibilityLevel.eligible,
-              onTap: () => onSelected(DonorEligibilityLevel.eligible),
-            ),
-            const SizedBox(width: 5),
-            _SummaryChip(
-              level: DonorEligibilityLevel.caution,
-              label: 'စစ်ဆေးရန်',
-              count: counts[DonorEligibilityLevel.caution] ?? 0,
-              selected: selectedLevel == DonorEligibilityLevel.caution,
-              onTap: () => onSelected(DonorEligibilityLevel.caution),
-            ),
-            const SizedBox(width: 5),
-            _SummaryChip(
-              level: DonorEligibilityLevel.disabled,
-              label: 'ပိတ်ထား',
-              count: counts[DonorEligibilityLevel.disabled] ?? 0,
-              selected: selectedLevel == DonorEligibilityLevel.disabled,
-              onTap: () => onSelected(DonorEligibilityLevel.disabled),
-            ),
-          ],
-        ),
+      // Wrapped, not scrolled: five lists do not fit one row on a phone, and
+      // a list that has to be scrolled to is a list nobody finds.
+      child: Wrap(
+        spacing: 5,
+        runSpacing: 5,
+        children: [
+          _AllSummaryChip(
+            total: total,
+            selected: selectedLevel == null,
+            onTap: () => onSelected(null),
+          ),
+          _SummaryChip(
+            level: DonorEligibilityLevel.eligible,
+            label: 'လှူနိုင်',
+            count: counts[DonorEligibilityLevel.eligible] ?? 0,
+            selected: selectedLevel == DonorEligibilityLevel.eligible,
+            onTap: () => onSelected(DonorEligibilityLevel.eligible),
+          ),
+          _SummaryChip(
+            level: DonorEligibilityLevel.waiting,
+            label: 'လ မပြည့်သေး',
+            count: counts[DonorEligibilityLevel.waiting] ?? 0,
+            selected: selectedLevel == DonorEligibilityLevel.waiting,
+            onTap: () => onSelected(DonorEligibilityLevel.waiting),
+          ),
+          _SummaryChip(
+            level: DonorEligibilityLevel.note,
+            label: 'မှတ်ချက်ရှိ',
+            count: counts[DonorEligibilityLevel.note] ?? 0,
+            selected: selectedLevel == DonorEligibilityLevel.note,
+            onTap: () => onSelected(DonorEligibilityLevel.note),
+          ),
+          _SummaryChip(
+            level: DonorEligibilityLevel.disabled,
+            label: 'ပိတ်ထား',
+            count: counts[DonorEligibilityLevel.disabled] ?? 0,
+            selected: selectedLevel == DonorEligibilityLevel.disabled,
+            onTap: () => onSelected(DonorEligibilityLevel.disabled),
+          ),
+        ],
       ),
     );
   }
@@ -1276,8 +1293,9 @@ String _statusLabel(DonorEligibility eligibility) {
       return 'လှူဒါန်းနိုင်';
     case DonorEligibilityLevel.disabled:
       return 'ပိတ်ထားသည်';
-    case DonorEligibilityLevel.caution:
-      if (eligibility.hasRemark) return 'မှတ်ချက်ရှိ';
+    case DonorEligibilityLevel.note:
+      return 'မှတ်ချက်ရှိ';
+    case DonorEligibilityLevel.waiting:
       if (eligibility.isWaiting) return 'လ မပြည့်သေး';
       return 'ရက်စွဲစစ်ဆေးရန်';
   }
@@ -1287,12 +1305,13 @@ String _reasonMessage(DonorEligibility eligibility) {
   switch (eligibility.level) {
     case DonorEligibilityLevel.disabled:
       return 'လှူဒါန်းခွင့် ပိတ်ထားသည်။ ပြန်ဖွင့်ရန် အခြေအနေကို ပြင်ပါ။';
-    case DonorEligibilityLevel.caution:
-      if (eligibility.hasRemark && eligibility.isWaiting) {
+    case DonorEligibilityLevel.note:
+      if (eligibility.isWaiting) {
         return 'မှတ်ချက်ကို စစ်ဆေးပါ · '
             '${_remainingLabel(eligibility)} ကျန်';
       }
-      if (eligibility.hasRemark) return 'အောက်ပါမှတ်ချက်ကို စစ်ဆေးပါ။';
+      return 'အောက်ပါမှတ်ချက်ကို စစ်ဆေးပါ။';
+    case DonorEligibilityLevel.waiting:
       if (eligibility.isWaiting) {
         return '${_remainingLabel(eligibility)} ကျန်';
       }

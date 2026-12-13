@@ -39,7 +39,8 @@ class _RecordingRepository extends SearchMemberRepository {
       analysis: const SearchMemberAnalysis(
         total: 1,
         green: 1,
-        yellow: 0,
+        waiting: 0,
+        note: 0,
         red: 0,
       ),
       page: page,

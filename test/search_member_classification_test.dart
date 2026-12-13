@@ -139,10 +139,12 @@ class _ThousandsRepository extends SearchMemberRepository {
   }) async {
     availabilityRequests.add(availability);
     final requestedLevel = switch (availability) {
-      'yellow' => DonorEligibilityLevel.caution,
+      'waiting' => DonorEligibilityLevel.waiting,
+      'note' => DonorEligibilityLevel.note,
       'red' => DonorEligibilityLevel.disabled,
       _ => DonorEligibilityLevel.eligible,
     };
+    final recent = DateTime.now().subtract(const Duration(days: 30));
     final members = List.generate(
       limit,
       (index) => Member(
@@ -154,20 +156,25 @@ class _ThousandsRepository extends SearchMemberRepository {
         status: requestedLevel == DonorEligibilityLevel.disabled
             ? 'not_available'
             : 'available',
-        note: requestedLevel == DonorEligibilityLevel.caution
+        note: requestedLevel == DonorEligibilityLevel.note
             ? 'ဖုန်းဆက်အတည်ပြုရန်'
+            : null,
+        lastDate: requestedLevel == DonorEligibilityLevel.waiting
+            ? recent.toIso8601String()
             : null,
       ),
     );
     const analysis = SearchMemberAnalysis(
       total: 12345,
       green: 6000,
-      yellow: 5000,
+      waiting: 3000,
+      note: 2000,
       red: 1345,
     );
     final selectedTotal = switch (availability) {
       'green' => analysis.green,
-      'yellow' => analysis.yellow,
+      'waiting' => analysis.waiting,
+      'note' => analysis.note,
       'red' => analysis.red,
       _ => analysis.total,
     };
@@ -183,14 +190,17 @@ class _ThousandsRepository extends SearchMemberRepository {
 
 SearchMemberAnalysis _analysis(List<Member> members) {
   var green = 0;
-  var yellow = 0;
+  var waiting = 0;
+  var note = 0;
   var red = 0;
   for (final member in members) {
     switch (DonorEligibility.fromMember(member).level) {
       case DonorEligibilityLevel.eligible:
         green += 1;
-      case DonorEligibilityLevel.caution:
-        yellow += 1;
+      case DonorEligibilityLevel.waiting:
+        waiting += 1;
+      case DonorEligibilityLevel.note:
+        note += 1;
       case DonorEligibilityLevel.disabled:
         red += 1;
     }
@@ -198,7 +208,8 @@ SearchMemberAnalysis _analysis(List<Member> members) {
   return SearchMemberAnalysis(
     total: members.length,
     green: green,
-    yellow: yellow,
+    waiting: waiting,
+    note: note,
     red: red,
   );
 }
@@ -225,10 +236,8 @@ Future<void> _revealAndTapAvailabilityChip(
   WidgetTester tester,
   ValueKey<String> key,
 ) async {
-  await tester.drag(
-    find.byType(SingleChildScrollView).first,
-    const Offset(-320, 0),
-  );
+  // Five chips do not fit a phone; bring the wanted one into view first.
+  await tester.ensureVisible(find.byKey(key));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(key));
   await tester.pumpAndSettle();
@@ -298,23 +307,61 @@ void main() {
     );
     expect(list.semanticChildCount, 4);
 
+    // Waiting and has-note are separate lists: one member each.
     await _revealAndTapAvailabilityChip(
       tester,
-      const ValueKey('eligibility-filter-caution'),
+      const ValueKey('eligibility-filter-waiting'),
     );
     list = tester.widget<ListView>(
       find.byKey(const ValueKey('all-donor-results')),
     );
-    expect(list.semanticChildCount, 2);
-    expect(find.byKey(const ValueKey('donor-card-1')), findsNothing);
+    expect(list.semanticChildCount, 1);
+    expect(find.byKey(const ValueKey('donor-card-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('donor-card-2')), findsNothing);
+    expect(repository.availabilityRequests.last, 'waiting');
 
-    await tester.tap(find.byKey(const ValueKey('eligibility-filter-all')));
-    await tester.pumpAndSettle();
+    await _revealAndTapAvailabilityChip(
+      tester,
+      const ValueKey('eligibility-filter-note'),
+    );
+    list = tester.widget<ListView>(
+      find.byKey(const ValueKey('all-donor-results')),
+    );
+    expect(list.semanticChildCount, 1);
+    expect(find.byKey(const ValueKey('donor-card-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('donor-card-3')), findsNothing);
+    expect(repository.availabilityRequests.last, 'note');
+
+    await _revealAndTapAvailabilityChip(
+      tester,
+      const ValueKey('eligibility-filter-all'),
+    );
     list = tester.widget<ListView>(
       find.byKey(const ValueKey('all-donor-results')),
     );
     expect(list.semanticChildCount, 4);
   });
+
+  for (final width in const [320.0, 390.0]) {
+    testWidgets(
+        'every list is on screen on a ${width.toInt()} wide phone, '
+        'none behind a sideways scroll', (tester) async {
+      await _pumpScreen(
+        tester,
+        size: Size(width, 844),
+        repository: _ClassificationRepository(),
+      );
+
+      for (final name in ['all', 'eligible', 'waiting', 'note', 'disabled']) {
+        final chip = find.byKey(ValueKey('eligibility-filter-$name'));
+        expect(chip, findsOneWidget, reason: name);
+        final rect = tester.getRect(chip);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: name);
+        expect(rect.right, lessThanOrEqualTo(width), reason: name);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('global analysis stays correct while only one page is loaded',
       (tester) async {
@@ -327,7 +374,8 @@ void main() {
 
     expect(find.text('အားလုံး 12,345'), findsOneWidget);
     expect(find.text('လှူနိုင် 6,000'), findsOneWidget);
-    expect(find.text('စစ်ဆေးရန် 5,000'), findsOneWidget);
+    expect(find.text('လ မပြည့်သေး 3,000'), findsOneWidget);
+    expect(find.text('မှတ်ချက်ရှိ 2,000'), findsOneWidget);
     expect(find.text('ပိတ်ထား 1,345'), findsOneWidget);
     expect(
       find.text('ကိုက်ညီသူ 12,345 ယောက်အနက် 50 ယောက် ပြထားသည်'),
@@ -337,16 +385,28 @@ void main() {
 
     await _revealAndTapAvailabilityChip(
       tester,
-      const ValueKey('eligibility-filter-caution'),
+      const ValueKey('eligibility-filter-note'),
     );
 
-    expect(repository.availabilityRequests.last, 'yellow');
+    expect(repository.availabilityRequests.last, 'note');
     expect(find.text('အားလုံး 12,345'), findsOneWidget);
     expect(
-      find.text('စစ်ဆေးရန် 5,000 ယောက်အနက် 50 ယောက် ပြထားသည်'),
+      find.text('မှတ်ချက်ရှိသူ 2,000 ယောက်အနက် 50 ယောက် ပြထားသည်'),
       findsOneWidget,
     );
     expect(find.text('မှတ်ချက်ရှိ'), findsWidgets);
+
+    await _revealAndTapAvailabilityChip(
+      tester,
+      const ValueKey('eligibility-filter-waiting'),
+    );
+
+    expect(repository.availabilityRequests.last, 'waiting');
+    expect(
+      find.text('လ မပြည့်သေးသူ 3,000 ယောက်အနက် 50 ယောက် ပြထားသည်'),
+      findsOneWidget,
+    );
+    expect(find.text('လ မပြည့်သေး'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -403,7 +463,9 @@ void main() {
     expect(find.text('ဇေယျာရပ်ကွက် · ချောင်းဆုံမြို့နယ်'), findsOneWidget);
     expect(find.byKey(const ValueKey('eligibility-count-eligible')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('eligibility-count-caution')),
+    expect(find.byKey(const ValueKey('eligibility-count-waiting')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('eligibility-count-note')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('eligibility-count-disabled')),
         findsOneWidget);

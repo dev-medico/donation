@@ -46,7 +46,8 @@ class _PagedRepository extends SearchMemberRepository {
       analysis: const SearchMemberAnalysis(
         total: 120,
         green: 120,
-        yellow: 0,
+        waiting: 0,
+        note: 0,
         red: 0,
       ),
       page: page,
@@ -83,7 +84,8 @@ class _RefreshRaceRepository extends SearchMemberRepository {
       analysis: SearchMemberAnalysis(
         total: refreshed ? 1 : 2,
         green: refreshed ? 1 : 2,
-        yellow: 0,
+        waiting: 0,
+        note: 0,
         red: 0,
       ),
       page: 0,
@@ -108,6 +110,8 @@ void main() {
             'total': '4528',
             'green': 3000,
             'yellow': 1200,
+            'waiting': 900,
+            'note': 300,
             'red': 328,
             'calculated_on': '2026-08-11',
           },
@@ -118,7 +122,7 @@ void main() {
     final result = await repository.searchMembers(
       query: 'a-0001',
       bloodType: 'O (Rh +)',
-      availability: 'yellow',
+      availability: 'waiting',
       lastDonation: '2024',
       page: 1,
       limit: 50,
@@ -128,6 +132,8 @@ void main() {
     expect(result.total, 3210);
     expect(result.analysis?.total, 4528);
     expect(result.analysis?.green, 3000);
+    expect(result.analysis?.waiting, 900);
+    expect(result.analysis?.note, 300);
     expect(result.analysis?.yellow, 1200);
     expect(result.analysis?.red, 328);
     expect(result.analysis?.calculatedOn, DateTime(2026, 8, 11));
@@ -135,7 +141,7 @@ void main() {
     expect(requests, hasLength(1));
     expect(requests.single['q'], 'a-0001');
     expect(requests.single['blood_type'], 'O (Rh +)');
-    expect(requests.single['availability'], 'yellow');
+    expect(requests.single['availability'], 'waiting');
     expect(requests.single['last_donation'], '2024');
     expect(requests.single['page'], 1);
     expect(requests.single['limit'], 50);
@@ -221,7 +227,8 @@ void main() {
         analysis: const SearchMemberAnalysis(
           total: 2,
           green: 2,
-          yellow: 0,
+          waiting: 0,
+          note: 0,
           red: 0,
         ),
         page: 1,

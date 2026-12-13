@@ -19,7 +19,8 @@ class _PendingSearchMemberRepository extends SearchMemberRepository {
           analysis: SearchMemberAnalysis(
             total: 0,
             green: 0,
-            yellow: 0,
+            waiting: 0,
+            note: 0,
             red: 0,
           ),
           page: 0,

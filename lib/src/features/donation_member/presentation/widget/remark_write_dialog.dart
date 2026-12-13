@@ -179,7 +179,7 @@ class _RemarkWriteDialogState extends ConsumerState<RemarkWriteDialog> {
                       const SizedBox(height: 4),
                       Text(
                         checked
-                            ? '၄ လစောင့်ဆိုင်းကာလ သို့မဟုတ် မှတ်ချက်ရှိလျှင် အဝါရောင်ဖြင့် ဆက်လက်ပြပါမည်။'
+                            ? '၄ လ မပြည့်သေးလျှင် အဝါရောင်၊ မှတ်ချက်ရှိလျှင် အပြာရောင်ဖြင့် သီးခြားစာရင်းတွင် ပြပါမည်။'
                             : 'စာရင်းတွင် အနီရောင်ဖြင့် ပြပါမည်။',
                         style: TextStyle(
                           fontSize: 11.5,

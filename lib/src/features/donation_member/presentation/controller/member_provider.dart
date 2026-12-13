@@ -338,7 +338,8 @@ class SearchMemberDirectoryController
 
     final counts = {
       DonorEligibilityLevel.eligible: analysis.green,
-      DonorEligibilityLevel.caution: analysis.yellow,
+      DonorEligibilityLevel.waiting: analysis.waiting,
+      DonorEligibilityLevel.note: analysis.note,
       DonorEligibilityLevel.disabled: analysis.red,
     };
     counts[beforeLevel] = math.max(0, counts[beforeLevel]! - 1);
@@ -346,7 +347,8 @@ class SearchMemberDirectoryController
     return SearchMemberAnalysis(
       total: analysis.total,
       green: counts[DonorEligibilityLevel.eligible]!,
-      yellow: counts[DonorEligibilityLevel.caution]!,
+      waiting: counts[DonorEligibilityLevel.waiting]!,
+      note: counts[DonorEligibilityLevel.note]!,
       red: counts[DonorEligibilityLevel.disabled]!,
       calculatedOn: analysis.calculatedOn,
     );

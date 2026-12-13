@@ -53,7 +53,8 @@ class _DirectoryRepository extends SearchMemberRepository {
       analysis: const SearchMemberAnalysis(
         total: 3,
         green: 3,
-        yellow: 0,
+        waiting: 0,
+        note: 0,
         red: 0,
       ),
       page: 0,
@@ -163,7 +164,7 @@ void main() {
     );
 
     // The edited row now shows the saved remark, and the availability
-    // counters moved one donor from green to yellow without a round trip.
+    // counters moved one donor from can-donate to has-note without a round trip.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('donor-card-2')),
@@ -180,8 +181,8 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('eligibility-count-caution')),
-        matching: find.text('စစ်ဆေးရန် 1'),
+        of: find.byKey(const ValueKey('eligibility-count-note')),
+        matching: find.text('မှတ်ချက်ရှိ 1'),
       ),
       findsOneWidget,
     );
