@@ -47,7 +47,7 @@ class MoneyDonorLinkController extends ChangeNotifier {
   bool get createNew => _createNew;
   bool get isResolved => _donor != null || _createNew;
 
-  /// True after a save was attempted without choosing a donor.
+  /// True after a save found nobody of this name on the donor list.
   bool get showsUnresolved => _unresolved && !isResolved;
 
   void pick(MoneyDonor donor) {
@@ -76,7 +76,8 @@ class MoneyDonorLinkController extends ChangeNotifier {
   }
 
   /// The donor id to save the record with, adding the donor first when a new
-  /// one was asked for. Returns null, and shows why, when no donor is chosen.
+  /// one was asked for. Returns null, and says so under the box, when the name
+  /// is nobody on the donor list; the caller decides whether to save anyway.
   Future<int?> resolve(MoneyDonorService service) async {
     if (_donor?.id != null) return _donor!.id;
 

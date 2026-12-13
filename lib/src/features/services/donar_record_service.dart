@@ -1,3 +1,4 @@
+import 'package:donation/src/features/money_donor/models/money_donor_summary.dart';
 import 'package:donation/src/features/services/base_service.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -155,6 +156,32 @@ class DonarRecordService extends BaseService {
       _updateLoadingStatus('Error: $e');
       throw e;
     }
+  }
+
+  /// Who gave how much in [year], or in one [month] (1 to 12) of it.
+  Future<MoneyDonorSummary> getDonorSummary({
+    required int year,
+    int? month,
+  }) async {
+    final headers = await getAuthHeaders();
+    final response = await apiClient.get(
+      '$_basePath/by-donor',
+      options: {'headers': headers},
+      queryParameters: {
+        'year': year,
+        if (month != null) 'month': month,
+      },
+    );
+
+    final body = response.data;
+    if (response.statusCode == 200 &&
+        body is Map &&
+        body['status'] == 'ok' &&
+        body['data'] is Map) {
+      return MoneyDonorSummary.fromJson(
+          Map<String, dynamic>.from(body['data'] as Map));
+    }
+    throw Exception('Failed to fetch the donor summary');
   }
 
   Future<List<dynamic>> getYearlyStats({int? startYear, int? endYear}) async {

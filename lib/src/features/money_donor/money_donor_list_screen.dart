@@ -5,6 +5,7 @@ import 'package:donation/src/features/money_donor/providers/money_donor_provider
 import 'package:donation/src/features/money_donor/money_donor_data_source.dart';
 import 'package:donation/src/features/money_donor/money_donor_form.dart';
 import 'package:donation/src/features/money_donor/money_donor_detail_screen.dart';
+import 'package:donation/src/features/money_donor/money_donor_summary_screen.dart';
 import 'package:donation/src/features/home/mobile_home.dart';
 import 'package:donation/utils/Colors.dart';
 import 'package:donation/responsive.dart';
@@ -172,11 +173,81 @@ class _MoneyDonorListScreenState extends ConsumerState<MoneyDonorListScreen> {
       body: Column(
         children: [
           _buildSearchBar(),
+          _buildSummaryButtons(),
           Expanded(
             child: _buildTableView(),
           ),
         ],
       ),
+    );
+  }
+
+  /// Who gave how much in a year or a month, from the ledger's income.
+  Widget _buildSummaryButtons() {
+    final isMobile = Responsive.isMobile(context);
+
+    Widget button({
+      required Key key,
+      required String label,
+      required bool yearly,
+    }) {
+      return SizedBox(
+        height: 44,
+        child: FilledButton.icon(
+          key: key,
+          style: FilledButton.styleFrom(
+            backgroundColor: primaryColor,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => MoneyDonorSummaryScreen(yearly: yearly),
+            ),
+          ),
+          icon: const Icon(Icons.list_alt_outlined, size: 18),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: const TextStyle(fontSize: 14)),
+          ),
+        ),
+      );
+    }
+
+    final yearly = button(
+      key: const ValueKey('donor-yearly-summary'),
+      label: 'နှစ်ချုပ် ရငွေ',
+      yearly: true,
+    );
+    final monthly = button(
+      key: const ValueKey('donor-monthly-summary'),
+      label: 'လချုပ် ရငွေ',
+      yearly: false,
+    );
+
+    return Padding(
+      padding: isMobile
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 8)
+          : const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: isMobile
+          ? Row(
+              children: [
+                Expanded(child: yearly),
+                const SizedBox(width: 10),
+                Expanded(child: monthly),
+              ],
+            )
+          : Row(
+              children: [
+                SizedBox(width: 190, child: yearly),
+                const SizedBox(width: 12),
+                SizedBox(width: 190, child: monthly),
+              ],
+            ),
     );
   }
 

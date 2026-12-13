@@ -7,6 +7,7 @@ import 'package:donation/src/features/services/expense_record_service.dart';
 import 'package:donation/src/features/money_donor/models/money_donor.dart';
 import 'package:donation/src/features/money_donor/providers/money_donor_provider.dart';
 import 'package:donation/src/features/money_donor/money_donor_detail_screen.dart';
+import 'package:donation/src/features/money_donor/money_donor_summary_screen.dart';
 import 'package:donation/src/features/donar/money_donor_link_field.dart';
 import 'package:donation/utils/Colors.dart';
 import 'package:donation/utils/utils.dart';
@@ -438,6 +439,12 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
           style: TextStyle(fontSize: 17, color: Colors.white),
         ),
         actions: [
+          IconButton(
+            key: const ValueKey('ledger-donor-summary'),
+            icon: const Icon(Icons.groups_outlined, color: Colors.white),
+            tooltip: 'အလှူရှင်အလိုက် ရငွေ',
+            onPressed: _showDonorSummary,
+          ),
           IconButton(
             icon: const Icon(Icons.calendar_today, color: Colors.white),
             tooltip: 'နှစ်ချုပ် စာရင်း',
@@ -1795,6 +1802,21 @@ class _DonarListScreenState extends ConsumerState<DonarListScreen> {
     );
   }
 
+  /// Who gave how much in the month on screen; the summary can switch to the
+  /// whole year.
+  void _showDonorSummary() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MoneyDonorSummaryScreen(
+          yearly: false,
+          initialYear: int.tryParse(years[_yearSelected].toString()),
+          initialMonth: _monthSelected + 1,
+        ),
+      ),
+    );
+  }
+
   void _showAddDialog() {
     showDialog(
       context: context,
@@ -2246,6 +2268,49 @@ class _AddRecordDialogState extends ConsumerState<_AddRecordDialog> {
     );
   }
 
+  /// Asks what to do with an income whose donor name is not on the donor list.
+  Future<_UnlistedDonorChoice?> _askAboutUnlistedDonor(String name) {
+    return showDialog<_UnlistedDonorChoice>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('ledger-unlisted-donor'),
+        title: const Text(
+          'အလှူရှင်စာရင်းတွင် မတွေ့ပါ',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+        content: Text(
+          '“$name” ကို အလှူရှင်စာရင်းတွင် မတွေ့ပါ။\n\n'
+          'အလှူရှင်အသစ်အဖြစ် ထည့်ပါက ဤအလှူသည် ထိုအလှူရှင်၏ '
+          'စာမျက်နှာနှင့် အလှူရှင်အလိုက် အနှစ်ချုပ်တွင် ပေါ်မည်။',
+          style: const TextStyle(fontSize: 14, height: 1.6),
+        ),
+        actionsOverflowButtonSpacing: 4,
+        actions: [
+          TextButton(
+            key: const ValueKey('ledger-unlisted-back'),
+            onPressed: () => Navigator.pop(ctx, _UnlistedDonorChoice.back),
+            child: const Text('ပြန်ပြင်မည်'),
+          ),
+          TextButton(
+            key: const ValueKey('ledger-unlisted-save'),
+            onPressed: () =>
+                Navigator.pop(ctx, _UnlistedDonorChoice.saveUnlinked),
+            child: const Text('မချိတ်ဘဲ သိမ်းမည်'),
+          ),
+          ElevatedButton(
+            key: const ValueKey('ledger-unlisted-add'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, _UnlistedDonorChoice.addDonor),
+            child: const Text('အလှူရှင်အသစ်အဖြစ် ထည့်မည်'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -2269,9 +2334,35 @@ class _AddRecordDialogState extends ConsumerState<_AddRecordDialog> {
 
         // The donor comes from the Name box alone: the prefix and suffix are
         // this record's wording, not part of who gave.
-        moneyDonorId =
-            await _donorLink.resolve(ref.read(moneyDonorServiceProvider));
-        if (moneyDonorId == null) return;
+        final donorService = ref.read(moneyDonorServiceProvider);
+        moneyDonorId = await _donorLink.resolve(donorService);
+        if (moneyDonorId == null) {
+          // Nobody of that name on the donor list. Linking is the normal
+          // case, not a condition for saving: an anonymous gift has no donor
+          // to link to, so staff decide.
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          final choice = await _askAboutUnlistedDonor(name);
+          if (choice == null || choice == _UnlistedDonorChoice.back) return;
+          if (!mounted) return;
+          setState(() => _isLoading = true);
+          if (choice == _UnlistedDonorChoice.addDonor) {
+            _donorLink.pickCreateNew();
+            moneyDonorId = await _donorLink.resolve(donorService);
+            if (moneyDonorId == null) {
+              // More than one donor carries exactly this name.
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                        'ဤအမည်ဖြင့် အလှူရှင် တစ်ဦးထက်ပို ရှိသည်။ စာရင်းမှ ရွေးပါ။'),
+                  ),
+                );
+              }
+              return;
+            }
+          }
+        }
       }
 
       final data = <String, dynamic>{
@@ -3444,3 +3535,6 @@ class _EditExpenseRecordDialogState
     super.dispose();
   }
 }
+
+/// What staff chose for an income whose donor is not on the donor list.
+enum _UnlistedDonorChoice { back, saveUnlinked, addDonor }

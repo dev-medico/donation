@@ -334,11 +334,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an income with no donor chosen is not saved', (tester) async {
-    final records = _FakeDonarRecordService([]);
-    final donors = _FakeMoneyDonorService(_donors());
-    await _pumpLedger(tester, records: records, donors: donors);
-
+  /// Opens the add dialog and saves an income under a name that is nobody on
+  /// the donor list, up to the question that follows.
+  Future<void> saveUnlistedName(WidgetTester tester) async {
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
 
@@ -348,7 +346,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Retyping after picking must not keep the earlier donor.
-    await _type(tester, donorBox, 'ဒေါ်ခင်ခင်');
+    await _type(tester, donorBox, 'အမည်မဖော်လိုသူ');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('money-donor-link-none')), findsOneWidget);
@@ -357,11 +355,62 @@ void main() {
         find.widgetWithText(TextFormField, 'ငွေပမာဏ'), '5000');
     await tester.tap(find.text('သိမ်းမည်'));
     await tester.pumpAndSettle();
+  }
 
+  testWidgets('a name that is not on the donor list is asked about, not saved',
+      (tester) async {
+    final records = _FakeDonarRecordService([]);
+    final donors = _FakeMoneyDonorService(_donors());
+    await _pumpLedger(tester, records: records, donors: donors);
+
+    await saveUnlistedName(tester);
+
+    expect(find.byKey(const ValueKey('ledger-unlisted-donor')), findsOneWidget);
+    expect(find.textContaining('“အမည်မဖော်လိုသူ”'), findsOneWidget);
     expect(records.created, isEmpty);
     expect(donors.created, isEmpty);
-    expect(find.textContaining('အလှူရှင်စာရင်းမှ ရွေးပါ'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ledger-unlisted-back')));
+    await tester.pumpAndSettle();
+
+    // Back on the form, nothing saved, the typed name still there.
+    expect(find.byKey(const ValueKey('ledger-unlisted-donor')), findsNothing);
+    expect(find.byKey(const ValueKey('ledger-add-donor')), findsOneWidget);
+    expect(records.created, isEmpty);
+    expect(donors.created, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an anonymous gift can be saved without a donor', (tester) async {
+    final records = _FakeDonarRecordService([]);
+    final donors = _FakeMoneyDonorService(_donors());
+    await _pumpLedger(tester, records: records, donors: donors);
+
+    await saveUnlistedName(tester);
+    await tester.tap(find.byKey(const ValueKey('ledger-unlisted-save')));
+    await tester.pumpAndSettle();
+
+    expect(donors.created, isEmpty);
+    expect(records.created.single['name'], 'အမည်မဖော်လိုသူ');
+    expect(records.created.single['amount'], 5000);
+    expect(records.created.single.containsKey('money_donor_id'), isFalse);
+    expect(find.byKey(const ValueKey('ledger-add-donor')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the unlisted name can be added as a donor from the question',
+      (tester) async {
+    final records = _FakeDonarRecordService([]);
+    final donors = _FakeMoneyDonorService(_donors());
+    await _pumpLedger(tester, records: records, donors: donors);
+
+    await saveUnlistedName(tester);
+    await tester.tap(find.byKey(const ValueKey('ledger-unlisted-add')));
+    await tester.pumpAndSettle();
+
+    expect(donors.created.single['name'], 'အမည်မဖော်လိုသူ');
+    expect(records.created.single['name'], 'အမည်မဖော်လိုသူ');
+    expect(records.created.single['money_donor_id'], isNotNull);
     expect(tester.takeException(), isNull);
   });
 
