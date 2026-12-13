@@ -5,6 +5,7 @@ import 'package:donation/src/features/patient/providers/patient_provider.dart';
 import 'package:donation/src/features/patient/patient_data_source.dart';
 import 'package:donation/src/features/patient/patient_form.dart';
 import 'package:donation/src/features/patient/patient_detail_screen.dart';
+import 'package:donation/src/features/patient/patient_summary_screen.dart';
 import 'package:donation/src/features/home/mobile_home.dart';
 import 'package:donation/utils/Colors.dart';
 import 'package:donation/responsive.dart';
@@ -168,11 +169,85 @@ class _PatientListScreenState extends ConsumerState<PatientListScreen> {
       body: Column(
         children: [
           _buildSearchBar(),
+          _buildSummaryButtons(),
           Expanded(
             child: _buildTableView(),
           ),
         ],
       ),
+    );
+  }
+
+  void _openSummary({required bool yearly}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PatientSummaryScreen(yearly: yearly),
+      ),
+    );
+  }
+
+  /// လချုပ် / နှစ်ချုပ်, as on the blood donation record.
+  Widget _buildSummaryButtons() {
+    final isMobile = Responsive.isMobile(context);
+
+    Widget button({
+      required Key key,
+      required String label,
+      required bool yearly,
+    }) {
+      return SizedBox(
+        height: 44,
+        child: FilledButton.icon(
+          key: key,
+          style: FilledButton.styleFrom(
+            backgroundColor: primaryColor,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: () => _openSummary(yearly: yearly),
+          icon: const Icon(Icons.list_alt_outlined, size: 18),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: const TextStyle(fontSize: 14)),
+          ),
+        ),
+      );
+    }
+
+    final yearly = button(
+      key: const ValueKey('patient-yearly-summary'),
+      label: 'နှစ်ချုပ် မှတ်တမ်း',
+      yearly: true,
+    );
+    final monthly = button(
+      key: const ValueKey('patient-monthly-summary'),
+      label: 'လချုပ် မှတ်တမ်း',
+      yearly: false,
+    );
+
+    return Padding(
+      padding: isMobile
+          ? const EdgeInsets.fromLTRB(12, 0, 12, 8)
+          : const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: isMobile
+          ? Row(
+              children: [
+                Expanded(child: yearly),
+                const SizedBox(width: 10),
+                Expanded(child: monthly),
+              ],
+            )
+          : Row(
+              children: [
+                SizedBox(width: 190, child: yearly),
+                const SizedBox(width: 12),
+                SizedBox(width: 190, child: monthly),
+              ],
+            ),
     );
   }
 

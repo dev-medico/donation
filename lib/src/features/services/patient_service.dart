@@ -1,5 +1,6 @@
 import 'package:donation/src/features/services/base_service.dart';
 import 'package:donation/src/features/patient/models/patient.dart';
+import 'package:donation/src/features/patient/models/patient_summary.dart';
 
 /// Thrown when the server reports that a patient with the same name, blood
 /// type, township and ward/village already exists (all must match). Carries
@@ -61,6 +62,32 @@ class PatientService extends BaseService {
     }
 
     throw Exception('Failed to load patients');
+  }
+
+  /// The patients who received blood in [year], or in one [month] (1 to 12)
+  /// of it.
+  Future<PatientSummary> getPatientSummary({
+    required int year,
+    int? month,
+  }) async {
+    final response = await apiClient.get(
+      '/patient/summary',
+      queryParameters: {
+        'year': year.toString(),
+        if (month != null) 'month': month.toString(),
+      },
+    );
+
+    if (response.statusCode == 200 && response.data is Map) {
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (data['status'] == 'ok' && data['data'] is Map) {
+        return PatientSummary.fromJson(
+          Map<String, dynamic>.from(data['data'] as Map),
+        );
+      }
+    }
+
+    throw Exception('Failed to load patient summary');
   }
 
   /// Get single patient by ID
